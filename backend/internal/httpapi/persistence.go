@@ -13,6 +13,7 @@ import (
 	"hycanvas/backend/internal/accounts"
 	"hycanvas/backend/internal/authz"
 	"hycanvas/backend/internal/brand"
+	"hycanvas/backend/internal/bulkcreate"
 	"hycanvas/backend/internal/persistence"
 	"hycanvas/backend/internal/sharing"
 )
@@ -121,6 +122,10 @@ func createDesignHandler(p *persistence.Service, acct *accounts.Service) http.Ha
 		u := userFrom(r.Context())
 		if err := acct.AssertMember(r.Context(), u.ID, body.WorkspaceID, "member"); err != nil {
 			problemWithCode(w, r, http.StatusForbidden, "Forbidden", "not a member of this workspace", "not_workspace_member")
+			return
+		}
+		if err := bulkcreate.ValidateNamedMetadata(body.From); err != nil {
+			namedProblem(w, r, err)
 			return
 		}
 		rec, err := p.Create(r.Context(), body.WorkspaceID, body.Title, body.From, &u.ID)

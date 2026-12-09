@@ -24,6 +24,7 @@ env:
 
 jobs:
   sync:
+    if: github.repository == 'hyscaler/HyCanvas'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

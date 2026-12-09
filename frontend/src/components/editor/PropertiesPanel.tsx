@@ -36,6 +36,7 @@ import { promptText, alertText } from "@/lib/promptDialog";
 import { filterPresets, resolvePresetOps, autoEnhanceOps, alphaMaskFromCutout, removeBackground, rasterizeToPng, type AdjOp } from "@/lib/imageFilters";
 import { AddEffectRow, EffectStack } from "./EffectStack";
 import { useEditor } from "@/store/editor";
+import { NodeVariableSection } from "./NodeVariableSection";
 import { BuildOrderSection } from "./BuildOrderSection";
 import { usePresence } from "@/store/presence";
 import { useBrand, colorsLockedFor, fontsLockedFor, brandHexColors, brandFontFamilies } from "@/store/brand";
@@ -2085,6 +2086,12 @@ export function PropertiesPanel({ workspaceId }: { workspaceId?: string | null }
       </Section>
       {single && <AnimateSection node={single.node} />}
       {single && single.node.type === "image" && <ImageMotionSection node={single.node} />}
+      {single && <NodeVariableSection
+        key={doc.id}
+        node={single.node}
+        file={doc}
+        locked={locked || !usePresence.getState().canEdit() || useEditor.getState().readonlyPreview()}
+      />}
       {single && <InteractionSection node={single.node} doc={doc} />}
       {single && <NodeAccessibilitySection node={single.node} />}
     </Wrap>

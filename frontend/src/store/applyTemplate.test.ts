@@ -187,3 +187,21 @@ describe("applyTemplateFile", () => {
     expect((doc.pages[1] as unknown as { name?: string }).name).toBe("Deck 2");
   });
 });
+
+it("copies named bindings and page navigation through replacement and undo", () => {
+  const prior = templateFile(["old"]);
+  prior.meta = { brandEditableFields: [{ nodeId: "old", variable: "prior.box", kind: "properties", legacy: false }] };
+  useEditor.getState().loadDoc(prior);
+  const source = templateFile(["new"]);
+  source.meta = { brandEditableFields: [{ nodeId: "new", variable: "source.box", kind: "properties", legacy: false }] };
+  source.pages[0].children[0].interaction = { trigger: "click", action: { kind: "navigate", to: "page", pageId: source.pages[0].id } };
+  expect(useEditor.getState().applyTemplateFile(source, "New", { replaceActive: true })).toBe(true);
+  const [page] = useEditor.getState().doc.pages;
+  const [node] = page.children;
+  expect(node.interaction?.action).toMatchObject({ pageId: page.id });
+  expect(useEditor.getState().doc.meta.brandEditableFields).toEqual([
+    { nodeId: node.id, variable: "source.box", kind: "properties", legacy: false },
+  ]);
+  useEditor.getState().undo();
+  expect(useEditor.getState().doc.meta.brandEditableFields).toEqual(prior.meta.brandEditableFields);
+});

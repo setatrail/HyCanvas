@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"hycanvas/backend/internal/accounts"
+	"hycanvas/backend/internal/bulkcreate"
 	"hycanvas/backend/internal/templates"
 )
 
@@ -77,6 +78,12 @@ func templatesSaveHandler(tm *templates.Service) http.HandlerFunc {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			problemWithCode(w, r, http.StatusBadRequest, "Bad Request", "invalid body", "invalid_body")
 			return
+		}
+		if body.DesignID == "" {
+			if err := bulkcreate.ValidateNamedMetadata(body.File); err != nil {
+				namedProblem(w, r, err)
+				return
+			}
 		}
 		u := userFrom(r.Context())
 		t, err := tm.SaveAsTemplate(r.Context(), u.ID, templates.SaveInput{

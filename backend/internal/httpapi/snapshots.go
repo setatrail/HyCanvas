@@ -74,7 +74,7 @@ func snapshotHandler(p *persistence.Service, br *brand.Service, acct *accounts.S
 		}
 		rec, err := p.Snapshot(r.Context(), id, ws, body.File, kind, label, &u.ID)
 		if err != nil {
-			persistenceProblem(w, r, err)
+			namedProblem(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusCreated, rec)

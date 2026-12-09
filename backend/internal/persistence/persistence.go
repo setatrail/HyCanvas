@@ -54,8 +54,9 @@ type DesignRecord struct {
 }
 
 type Service struct {
-	db      DBTX
-	storage storage.Driver // nil for read-only callers; required by the write lifecycle
+	db               DBTX
+	validateSnapshot func(map[string]any) error
+	storage          storage.Driver // nil for read-only callers; required by the write lifecycle
 }
 
 func NewService(db DBTX) *Service { return &Service{db: db} }
@@ -64,6 +65,12 @@ func NewService(db DBTX) *Service { return &Service{db: db} }
 // lifecycle. Returns the same service for chaining at wiring time.
 func (s *Service) WithStorage(driver storage.Driver) *Service {
 	s.storage = driver
+	return s
+}
+
+// WithSnapshotValidator attaches feature validation to client and journal snapshots.
+func (s *Service) WithSnapshotValidator(validate func(map[string]any) error) *Service {
+	s.validateSnapshot = validate
 	return s
 }
 

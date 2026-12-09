@@ -6,6 +6,8 @@
 import { childrenOf, type DesignFile, type Node } from "@hc/schema";
 import type { FillableField } from "./types";
 
+export type { StoredTemplateField, NamedTemplateOptions, TemplateBindingKind } from "@hc/schema";
+
 type AnyRec = Record<string, unknown>;
 
 function findNode(file: DesignFile, id: string): Node | null {

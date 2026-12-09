@@ -1,6 +1,9 @@
 package httpapi
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+)
 
 // CORSMiddleware exposes corsMiddleware to other servers in this module (the
 // first-run setup wizard needs the same dev-frontend CORS).
@@ -22,6 +25,9 @@ func corsMiddleware(allowOrigin func(string) bool) func(http.Handler) http.Handl
 				h := w.Header()
 				h.Set("Access-Control-Allow-Origin", origin)
 				h.Add("Vary", "Origin")
+				if strings.HasPrefix(r.URL.Path, "/api/v2/") {
+					h.Set("Access-Control-Expose-Headers", "ETag, Link")
+				}
 				h.Set("Access-Control-Allow-Credentials", "true")
 				if r.Method == http.MethodOptions {
 					reqHeaders := r.Header.Get("Access-Control-Request-Headers")

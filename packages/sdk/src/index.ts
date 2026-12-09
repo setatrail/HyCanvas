@@ -2,7 +2,7 @@
 // Used by the web app (cookie auth, credentials: "include") and by third-party
 // integrators (bearer token). See docs 15/04/11/36.
 
-import type { Color, DesignFile } from "@hc/schema";
+import type { Color, DesignFile, NamedTemplateOptions, TemplateBindingKind } from "@hc/schema";
 import type { AccessMode, Capability, HomeItem, Membership, TimeFormat, User, WeekStart, Workspace, WorkspaceRole } from "@hc/authz";
 import type { BrandLintViolation } from "@hc/brandkit";
 
@@ -325,6 +325,28 @@ export interface FillableFieldSummary {
   hint?: string;
   constraints?: { maxChars?: number; aspect?: number; required?: boolean };
 }
+
+export interface NamedTemplateProperty {
+  path: string;
+  type: string | string[];
+  enum?: string[];
+}
+
+export interface NamedTemplateField extends NamedTemplateOptions {
+  nodeId: string;
+  variable?: string;
+  kind?: TemplateBindingKind;
+  properties?: NamedTemplateProperty[];
+}
+
+export interface NamedTemplateCapabilities {
+  kinds: Record<TemplateBindingKind, NamedTemplateProperty[]>;
+  reserved: string[];
+}
+
+export type NamedTemplateData = Record<string, unknown>;
+export type NamedTemplateResource = "designs" | "templates";
+export type NamedTemplateFormat = "hyc" | "pdf" | "svg" | "png" | "jpg";
 
 /** One row of fill values, keyed by field nodeId. */
 export type FillRowValues = Record<string, { text?: string; imageUrl?: string }>;
@@ -1113,6 +1135,8 @@ export class ApiError extends Error {
   }
 }
 
+type RequestOptions = { headers?: Record<string, string>; signal?: AbortSignal };
+
 export class HyCanvasClient {
   private readonly baseUrl: string;
   private token?: string;
@@ -1143,9 +1167,21 @@ export class HyCanvasClient {
     method: string,
     path: string,
     body?: unknown,
-    opts?: { headers?: Record<string, string>; signal?: AbortSignal },
-    retried = false,
+    opts?: RequestOptions,
   ): Promise<T> {
+    const res = await this.requestResponse(method, path, body, opts);
+    if (res.status === 204) return undefined as T;
+    const text = await res.text();
+    return (text ? JSON.parse(text) : undefined) as T;
+  }
+
+  private async requestResponse(
+    method: string,
+    path: string,
+    body?: unknown,
+    opts?: RequestOptions,
+    retried = false,
+  ): Promise<Response> {
     const headers: Record<string, string> = {};
     if (body !== undefined) headers["content-type"] = "application/json";
     if (this.token) headers.authorization = `Bearer ${this.token}`;
@@ -1165,7 +1201,7 @@ export class HyCanvasClient {
     // auth failure mid-session. Auth endpoints are excluded to avoid loops (a
     // 401 from login/refresh is a real failure).
     if (res.status === 401 && !retried && !path.startsWith("/v1/auth/")) {
-      if (await this.tryRefresh()) return this.request<T>(method, path, body, opts, true);
+      if (await this.tryRefresh()) return this.requestResponse(method, path, body, opts, true);
     }
     if (!res.ok) {
       let parsed: unknown = undefined;
@@ -1176,9 +1212,7 @@ export class HyCanvasClient {
       }
       throw new ApiError(res.status, path, parsed);
     }
-    if (res.status === 204) return undefined as T;
-    const text = await res.text();
-    return (text ? JSON.parse(text) : undefined) as T;
+    return res;
   }
 
   /** Refresh the session once, de-duping concurrent callers. Resolves true when
@@ -1806,6 +1840,41 @@ export class HyCanvasClient {
   designFillableFields(id: string): Promise<FillableFieldSummary[]> {
     return this.request("GET", `/v1/designs/${id}/fillable-fields`);
   }
+  async namedTemplateFields(resource: NamedTemplateResource, id: string): Promise<{ fields: NamedTemplateField[]; revision: string }> {
+    const response = await this.requestResponse("GET", `/v2/${resource}/${encodeURIComponent(id)}/fillable-fields`);
+    return { fields: await response.json(), revision: response.headers.get("ETag") ?? "" };
+  }
+
+  namedTemplateCapabilities(designId: string): Promise<NamedTemplateCapabilities> {
+    return this.request("GET", `/v2/designs/${encodeURIComponent(designId)}/fillable-fields?capabilities=true`);
+  }
+
+  async setNamedTemplateFields(resource: NamedTemplateResource, id: string, fields: NamedTemplateField[], revision: string): Promise<{ fields: NamedTemplateField[]; revision: string }> {
+    const response = await this.requestResponse("PUT", `/v2/${resource}/${encodeURIComponent(id)}/fillable-fields`, fields, { headers: { "If-Match": revision } });
+    return { fields: await response.json(), revision: response.headers.get("ETag") ?? "" };
+  }
+
+  namedTemplateSchema(resource: NamedTemplateResource, id: string): Promise<Record<string, unknown>> {
+    return this.request("GET", `/v2/${resource}/${encodeURIComponent(id)}/schema`);
+  }
+
+  namedAutofill(id: string, data: NamedTemplateData, revision?: string): Promise<{ designId: string }> {
+    return this.request("POST", `/v2/designs/${encodeURIComponent(id)}/autofill`, { data }, revision ? { headers: { "If-Match": revision } } : undefined);
+  }
+
+  namedBulkCreate(input: Omit<BulkCreateInput, "rows"> & { dataRows: NamedTemplateData[] }): Promise<BulkCreateResult> {
+    return this.request("POST", "/v2/designs/bulk-create", input);
+  }
+
+  applyNamedTemplate(id: string, workspaceId: string, data?: NamedTemplateData): Promise<{ designId: string }> {
+    return this.request("POST", `/v2/templates/${encodeURIComponent(id)}/apply`, { workspaceId, data });
+  }
+
+  async renderNamedTemplate(id: string, format: NamedTemplateFormat, data: NamedTemplateData, page = 0): Promise<Blob> {
+    const response = await this.requestResponse("POST", `/v2/templates/${encodeURIComponent(id)}/render.${format}?page=${page}`, data);
+    return response.blob();
+  }
+
   /** Data merge / bulk create: one design per dataset row from a template or
    *  base design. Synchronous + batched; the result reports the
    *  created designs, a truncated flag (when the dataset exceeded the cap), and

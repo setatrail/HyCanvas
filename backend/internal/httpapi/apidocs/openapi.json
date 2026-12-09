@@ -209,6 +209,115 @@
             "type": "boolean"
           }
         }
+      },
+      "NamedTemplateData": {
+        "type": "object",
+        "description": "Nested variable namespaces. Get the source resource schema to validate this object."
+      },
+      "NamedTemplateProperty": {
+        "type": "object",
+        "required": [
+          "path",
+          "type"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "type": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "enum": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "NamedTemplateField": {
+        "type": "object",
+        "required": [
+          "nodeId"
+        ],
+        "properties": {
+          "nodeId": {
+            "type": "string"
+          },
+          "variable": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "text",
+              "image",
+              "properties"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "constraints": {
+            "type": "object",
+            "properties": {
+              "required": {
+                "type": "boolean"
+              },
+              "maxChars": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "aspect": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          },
+          "properties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedTemplateProperty"
+            },
+            "readOnly": true
+          }
+        }
+      },
+      "NamedTemplateCapabilities": {
+        "type": "object",
+        "required": [
+          "kinds",
+          "reserved"
+        ],
+        "properties": {
+          "kinds": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/NamedTemplateProperty"
+              }
+            }
+          },
+          "reserved": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       }
     }
   },
@@ -700,6 +809,809 @@
             "description": "The theme catalog."
           }
         }
+      }
+    },
+    "/designs/{id}/fillable-fields": {
+      "servers": [
+        {
+          "url": "/api/v2"
+        }
+      ],
+      "get": {
+        "summary": "Discover named fields",
+        "description": "Requires the read API-key scope or an authorized user session.",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Named fields or registry capabilities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/NamedTemplateField"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/NamedTemplateCapabilities"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Pass this revision as If-Match for PUT.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected. See the stable problem code and detail.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "capabilities",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Return the property suffix registry and reserved namespace segments."
+          }
+        ]
+      },
+      "put": {
+        "summary": "Replace named field assignments",
+        "description": "Requires the write API-key scope or an authorized user session.",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Normalized field assignments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NamedTemplateField"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Pass this revision as If-Match for PUT.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected. See the stable problem code and detail.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NamedTemplateField"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/designs/{id}/schema": {
+      "servers": [
+        {
+          "url": "/api/v2"
+        }
+      ],
+      "get": {
+        "summary": "Get the named input JSON Schema",
+        "description": "Requires the read API-key scope or an authorized user session.",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Draft 2020-12 schema",
+            "content": {
+              "application/schema+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Pass this revision as If-Match for PUT.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected. See the stable problem code and detail.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/templates/{id}/fillable-fields": {
+      "servers": [
+        {
+          "url": "/api/v2"
+        }
+      ],
+      "get": {
+        "summary": "Discover named fields",
+        "description": "Requires the read API-key scope or an authorized user session.",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Named fields or registry capabilities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/NamedTemplateField"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/NamedTemplateCapabilities"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Pass this revision as If-Match for PUT.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected. See the stable problem code and detail.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "capabilities",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Return the property suffix registry and reserved namespace segments."
+          }
+        ]
+      },
+      "put": {
+        "summary": "Replace named field assignments",
+        "description": "Requires the write API-key scope or an authorized user session.",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Normalized field assignments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NamedTemplateField"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Pass this revision as If-Match for PUT.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected. See the stable problem code and detail.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NamedTemplateField"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/templates/{id}/schema": {
+      "servers": [
+        {
+          "url": "/api/v2"
+        }
+      ],
+      "get": {
+        "summary": "Get the named input JSON Schema",
+        "description": "Requires the read API-key scope or an authorized user session.",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Draft 2020-12 schema",
+            "content": {
+              "application/schema+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Pass this revision as If-Match for PUT.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected. See the stable problem code and detail.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/designs/{id}/autofill": {
+      "servers": [
+        {
+          "url": "/api/v2"
+        }
+      ],
+      "post": {
+        "summary": "Autofill an existing design",
+        "description": "Requires the write API-key scope or an authorized user session.",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated design",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "designId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "designId"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected. See the stable problem code and detail.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "$ref": "#/components/schemas/NamedTemplateData"
+                  }
+                },
+                "required": [
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/designs/bulk-create": {
+      "servers": [
+        {
+          "url": "/api/v2"
+        }
+      ],
+      "post": {
+        "summary": "Create designs from named data rows",
+        "description": "Requires the write API-key scope or an authorized user session.",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Created designs and per-row failures",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "created": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title"
+                        ]
+                      }
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    },
+                    "requestedRows": {
+                      "type": "integer"
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "row": {
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "row",
+                          "reason"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "created",
+                    "truncated",
+                    "requestedRows",
+                    "skipped"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected. See the stable problem code and detail.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "workspaceId": {
+                    "type": "string"
+                  },
+                  "sourceTemplateId": {
+                    "type": "string"
+                  },
+                  "sourceDesignId": {
+                    "type": "string"
+                  },
+                  "titlePattern": {
+                    "type": "string"
+                  },
+                  "dataRows": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/NamedTemplateData"
+                    },
+                    "minItems": 1,
+                    "description": "The first 200 rows are processed."
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "dataRows"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/templates/{id}/apply": {
+      "servers": [
+        {
+          "url": "/api/v2"
+        }
+      ],
+      "post": {
+        "summary": "Create a design from a template",
+        "description": "Requires the write API-key scope or an authorized user session.",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created design",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "designId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "designId"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected. See the stable problem code and detail.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "workspaceId": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/NamedTemplateData"
+                  }
+                },
+                "required": [
+                  "workspaceId"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/templates/{id}/render.{format}": {
+      "servers": [
+        {
+          "url": "/api/v2"
+        }
+      ],
+      "post": {
+        "summary": "Render a filled template without creating a design",
+        "description": "Requires the export API-key scope or an authorized user session.",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rendered document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected. See the stable problem code and detail.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NamedTemplateData"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "hyc",
+                "pdf",
+                "svg",
+                "png",
+                "jpg"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Zero-based page index for visual output",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ]
       }
     }
   }

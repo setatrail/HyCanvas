@@ -29,15 +29,26 @@ type BrandEditableField struct {
 // writeMeta loads the file, applies mutate to a copy of its meta, and records a
 // checkpoint snapshot.
 func (s *Service) writeMeta(ctx context.Context, designID, workspaceID string, authorID *string, mutate func(meta map[string]any)) error {
-	loaded, err := s.LoadFile(ctx, designID, workspaceID)
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(context.WithoutCancel(ctx))
+	scoped := NewService(tx).WithStorage(s.storage)
+	if _, err := scoped.lockWritableDesign(ctx, designID, workspaceID); err != nil {
+		return err
+	}
+	loaded, err := scoped.LoadFile(ctx, designID, workspaceID)
 	if err != nil {
 		return err
 	}
 	meta := metaOf(loaded.File)
 	mutate(meta)
 	next := withMeta(withID(loaded.File, designID), meta)
-	_, _, err = s.writeSnapshot(ctx, designID, next, KindCheckpoint, nil, authorID)
-	return err
+	if _, _, err := scoped.writeSnapshot(ctx, designID, next, KindCheckpoint, nil, authorID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // GetActiveBrandKitID returns meta.brandKitId or "" (doc 18 FR-2).
@@ -149,7 +160,7 @@ func (s *Service) GetEditableFields(ctx context.Context, designID, workspaceID s
 	out := []BrandEditableField{}
 	for _, x := range raw {
 		m, _ := x.(map[string]any)
-		if m == nil {
+		if m == nil || m["legacy"] == false {
 			continue
 		}
 		nodeID, _ := m["nodeId"].(string)
@@ -175,29 +186,63 @@ func (s *Service) GetEditableFields(ctx context.Context, designID, workspaceID s
 // SetEditableFields replaces the editable-field descriptors (empty clears them).
 func (s *Service) SetEditableFields(ctx context.Context, designID, workspaceID string, fields []BrandEditableField, authorID *string) ([]BrandEditableField, error) {
 	if err := s.writeMeta(ctx, designID, workspaceID, authorID, func(meta map[string]any) {
-		if len(fields) > 0 {
-			arr := make([]any, len(fields))
-			for i, f := range fields {
-				m := map[string]any{"nodeId": f.NodeID, "label": f.Label}
-				if f.Kind != "" {
-					m["kind"] = f.Kind
-				}
-				if f.Hint != "" {
-					m["hint"] = f.Hint
-				}
-				if f.Constraints != nil {
-					m["constraints"] = f.Constraints
-				}
-				arr[i] = m
-			}
-			meta[metaBrandEditableFields] = arr
-		} else {
+		meta[metaBrandEditableFields] = replaceLegacyFields(meta[metaBrandEditableFields], fields)
+		if len(meta[metaBrandEditableFields].([]any)) == 0 {
 			delete(meta, metaBrandEditableFields)
 		}
 	}); err != nil {
 		return nil, err
 	}
 	return s.GetEditableFields(ctx, designID, workspaceID)
+}
+
+func replaceLegacyFields(raw any, fields []BrandEditableField) []any {
+	prior, _ := raw.([]any)
+	named := map[string]map[string]any{}
+	for _, entry := range prior {
+		row, _ := entry.(map[string]any)
+		if base, _ := row["variable"].(string); base != "" {
+			if id, ok := row["nodeId"].(string); ok {
+				named[id] = row
+			}
+		}
+	}
+	out := make([]any, 0, len(fields)+len(prior))
+	for _, f := range fields {
+		row := map[string]any{"nodeId": f.NodeID, "label": f.Label}
+		if f.Kind != "" {
+			row["kind"] = f.Kind
+		}
+		if f.Hint != "" {
+			row["hint"] = f.Hint
+		}
+		if f.Constraints != nil {
+			row["constraints"] = f.Constraints
+		}
+		if old := named[f.NodeID]; old != nil {
+			row["variable"] = old["variable"]
+			row["named"] = namedOptions(old)
+			delete(named, f.NodeID)
+		}
+		out = append(out, row)
+	}
+	for _, entry := range prior {
+		row, _ := entry.(map[string]any)
+		id, _ := row["nodeId"].(string)
+		if named[id] != nil {
+			options := namedOptions(named[id])
+			out = append(out, map[string]any{"nodeId": id, "label": row["variable"], "variable": row["variable"], "legacy": false, "kind": row["kind"], "named": options})
+			delete(named, id)
+		}
+	}
+	return out
+}
+
+func namedOptions(row map[string]any) any {
+	if opts, ok := row["named"].(map[string]any); ok {
+		return opts
+	}
+	return map[string]any{"label": row["label"], "hint": row["hint"], "constraints": row["constraints"]}
 }
 
 // FileFor returns the design's current file, workspace-scoped (for the brand

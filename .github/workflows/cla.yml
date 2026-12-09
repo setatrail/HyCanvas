@@ -19,6 +19,7 @@ permissions:
 
 jobs:
   cla:
+    if: github.repository == 'hyscaler/HyCanvas'
     runs-on: ubuntu-latest
     steps:
       - name: CLA Assistant

@@ -1,0 +1,59 @@
+Commit subject: Templates: add named variables and Docker Hub release workflow
+Timestamp (UTC): 20261209T122803Z
+
+Summary
+Implement named template variables, scoped v2 generation and a matching editor workflow. Prepare Docker Hub releases and immutable corresponding-source offers.
+
+Files changed
+- .github/workflows/ci.yml: Run backend integration tests against an isolated, migrated PostgreSQL database.
+- .github/workflows/cla.yml: Limit upstream CLA automation to the upstream repository.
+- .github/workflows/dockerhub-description.yml: Limit upstream Docker Hub description sync to the upstream repository.
+- .github/workflows/release.yml: Guard upstream release and image publication against fork runs.
+- .github/workflows/dockerhub-image.yml: Build and publish revision-tagged amd64/arm64 images at fmatuszewski/hycanvas and report the digest and source archive.
+- Dockerfile: Embed the immutable corresponding-source URL in the frontend and backend image build.
+- README.md: Link to the fork modification notice and deployment instructions.
+- backend/cmd/api/main.go: Pass the embedded source archive to the API router.
+- backend/internal/bulkcreate/bulkcreate.go: Filter named-only values from v1 and carry seed bindings into copies.
+- backend/internal/bulkcreate/fill.go: Share image source replacement while retaining legacy fill behavior.
+- backend/internal/bulkcreate/named.go: Validate named bindings, apply registry properties to clones, and authorize image sources through the caller-supplied resolver.
+- backend/internal/bulkcreate/named_schema.go: Generate nested Draft 2020-12 schemas from the named property registry.
+- backend/internal/bulkcreate/named_test.go: Test descriptors, schema, constraints, interactions, accessibility and image replacement.
+- backend/internal/httpapi/apidocs.go: Document v2 request envelopes, authorization, and source access.
+- backend/internal/httpapi/apidocs/openapi.json: Publish the named-template machine contract alongside v1.
+- backend/internal/httpapi/apikeyauth.go: Allowlist the v2 operations by key scope.
+- backend/internal/httpapi/cors.go: Expose v2 revisions and source links to authorized origins.
+- backend/internal/httpapi/named_replay.go: Compute scoped binding, asset and node changes for live collaboration.
+- backend/internal/httpapi/named_templates.go: Add versioned configuration, generation and stateless render routes.
+- backend/internal/httpapi/named_templates_test.go: Exercise both API versions, optimistic concurrency, workspace keys, assets, copies, and all render formats against PostgreSQL.
+- backend/internal/httpapi/server.go: Mount the v2 named templates and corresponding-source offer.
+- backend/internal/httpapi/source_offer.go: Serve the immutable source archive link to API callers.
+- backend/internal/persistence/brandmeta.go: Keep v1 descriptors isolated and preserve named assignments on legacy writes.
+- backend/internal/persistence/named.go: Save a conditional design snapshot and its queued replay in one transaction.
+- backend/internal/templates/named.go: Load versioned template sources with tenant authorization and update template JSON atomically.
+- backend/internal/templates/templates.go: Normalize built-in field metadata during template application.
+- backend/internal/templates/transform.go: Remap copied template field IDs and internal navigation.
+- docs/named-template-variables.md: Include the feature specification.
+- frontend/public/locales/de.json: Translate the variable controls, corresponding-source offer, and v2 error messages.
+- frontend/public/locales/es.json: Translate the variable controls, corresponding-source offer, and v2 error messages.
+- frontend/public/locales/fr.json: Translate the variable controls, corresponding-source offer, and v2 error messages.
+- frontend/public/locales/hi.json: Translate the variable controls, corresponding-source offer, and v2 error messages.
+- frontend/public/locales/ja.json: Translate the variable controls, corresponding-source offer, and v2 error messages.
+- frontend/public/locales/pt-br.json: Translate the variable controls, corresponding-source offer, and v2 error messages.
+- frontend/public/locales/zh-cn.json: Translate the variable controls, corresponding-source offer, and v2 error messages.
+- frontend/src/components/editor/NodeVariableSection.test.tsx: Cover variable assignment, deletion, undo and conflict-aware live replay.
+- frontend/src/components/editor/NodeVariableSection.tsx: Add the variable editor, generated paths, and content constraints.
+- frontend/src/components/editor/PresentMode.tsx: Preserve valid mailto links in presentation playback.
+- frontend/src/components/editor/PropertiesPanel.tsx: Mount field authoring for the selected node and inherit its read-only state.
+- frontend/src/lib/agentEdits.ts: Replay named-template edits through the realtime design document.
+- frontend/src/lib/namedTemplates.ts: Read, prune and replay named bindings while preserving unrelated edits.
+- frontend/src/locales/en.json: Add variable, source-offer and named-API error strings.
+- frontend/src/pages/_app.tsx: Display the corresponding-source download link for fork builds.
+- frontend/src/store/applyTemplate.test.ts: Verify copied names and page navigation through replacement and undo.
+- frontend/src/store/editor.ts: Persist variables with undo and autosave and remap them when applying templates.
+- packages/schema/src/schema.ts: Define the additive named field metadata types.
+- packages/schema/src/visitor.ts: Share metadata and page-link remapping across TypeScript template copies.
+- packages/sdk/src/index.ts: Add typed v2 discovery, mutation and rendering methods.
+- packages/templates/src/apply.ts: Carry remapped fields when appending template pages.
+- packages/templates/src/deepcopy.ts: Preserve named fields and navigation through TypeScript template copies.
+- packages/templates/src/fillable.ts: Export the metadata DTO types from the template package.
+- log/20261209T122803Z_templates_add_named_variables_and_release_workflow.log: Record this request and its file changes.

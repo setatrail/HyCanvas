@@ -29,6 +29,7 @@ jobs:
   # Releases are cut from the stable branch only: a tag whose commit is not
   # reachable from origin/stable fails here before anything builds.
   guard:
+    if: github.repository == 'hyscaler/HyCanvas' || github.ref_type != 'tag'
     name: Verify release source
     runs-on: ubuntu-latest
     steps:
@@ -145,7 +146,7 @@ jobs:
     name: GitHub Release
     runs-on: ubuntu-latest
     needs: build
-    if: github.ref_type == 'tag'
+    if: github.repository == 'hyscaler/HyCanvas' && github.ref_type == 'tag'
     permissions:
       contents: write
     steps:
@@ -215,7 +216,7 @@ jobs:
     name: Docker image (from release binaries)
     runs-on: ubuntu-latest
     needs: release
-    if: github.ref_type == 'tag'
+    if: github.repository == 'hyscaler/HyCanvas' && github.ref_type == 'tag'
     permissions:
       contents: read
     env:

@@ -1,0 +1,10 @@
+Commit subject: Templates: support strict JSON Schema validators
+Timestamp (UTC): 20261209T123622Z
+
+Summary
+Compile and validate the generated named-template schema in strict Ajv mode.
+
+Files changed
+- backend/internal/bulkcreate/named_schema.go: Declare the string type in the alt condition and use typed page alternatives.
+- backend/internal/bulkcreate/named_test.go: Check the accessibility and navigation schema fragments.
+- log/20261209T123622Z_templates_support_strict_json_schema_validators.log: Record this validation fix.

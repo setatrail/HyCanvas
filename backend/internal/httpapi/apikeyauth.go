@@ -66,6 +66,14 @@ var apiKeyRoutes = []apiKeyRoute{
 	// back whether a live editor has merged the edit.
 	{method: http.MethodPost, re: regexp.MustCompile(`^/api/v1/designs/([^/]+)/edits$`), scope: apikeys.ScopeWrite, designIdx: 1, label: "http:edit_design"},
 	{method: http.MethodGet, re: regexp.MustCompile(`^/api/v1/designs/([^/]+)/edits/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`), scope: apikeys.ScopeWrite, designIdx: 1, label: ""},
+	{method: http.MethodGet, re: regexp.MustCompile(`^/api/v2/designs/([^/]+)/(fillable-fields|schema)$`), scope: apikeys.ScopeRead, designIdx: 1, label: "http:named_design_read"},
+	{method: http.MethodPut, re: regexp.MustCompile(`^/api/v2/designs/([^/]+)/fillable-fields$`), scope: apikeys.ScopeWrite, designIdx: 1, label: "http:named_design_fields"},
+	{method: http.MethodPost, re: regexp.MustCompile(`^/api/v2/designs/([^/]+)/autofill$`), scope: apikeys.ScopeWrite, designIdx: 1, label: "http:named_design_autofill"},
+	{method: http.MethodPost, re: regexp.MustCompile(`^/api/v2/designs/bulk-create$`), scope: apikeys.ScopeWrite, designIdx: -1, label: "http:named_bulk_create"},
+	{method: http.MethodGet, re: regexp.MustCompile(`^/api/v2/templates/([^/]+)/(fillable-fields|schema)$`), scope: apikeys.ScopeRead, designIdx: -1, label: "http:named_template_read"},
+	{method: http.MethodPut, re: regexp.MustCompile(`^/api/v2/templates/([^/]+)/fillable-fields$`), scope: apikeys.ScopeWrite, designIdx: -1, label: "http:named_template_fields"},
+	{method: http.MethodPost, re: regexp.MustCompile(`^/api/v2/templates/([^/]+)/apply$`), scope: apikeys.ScopeWrite, designIdx: -1, label: "http:named_template_apply"},
+	{method: http.MethodPost, re: regexp.MustCompile(`^/api/v2/templates/([^/]+)/render\.(hyc|pdf|svg|png|jpg)$`), scope: apikeys.ScopeExport, designIdx: -1, label: "http:named_template_render"},
 }
 
 // matchAPIKeyRoute returns the allowlist entry and the design id (or "").

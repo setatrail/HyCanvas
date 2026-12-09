@@ -1,0 +1,9 @@
+Commit subject: CI: set the test database timezone without changing its URL
+Timestamp (UTC): 20261209T123022Z
+
+Summary
+Configure UTC on the disposable PostgreSQL server so the existing migration test can add its own schema query parameter.
+
+Files changed
+- .github/workflows/ci.yml: Set the PostgreSQL service timezone and keep the database URL free of query parameters.
+- log/20261209T123022Z_ci_set_the_test_database_timezone_without_changing_its_url.log: Record this validation fix.

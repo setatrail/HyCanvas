@@ -7,7 +7,7 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { AppUpdateNotice } from "@/components/AppUpdateNotice";
 import { watchSystemTheme } from "@/lib/theme";
 import { applyLocale, getLocalePreference, setLocalePreference } from "@/lib/locale";
-import { initI18n, loadCatalog, useI18nVersion } from "@/lib/i18n";
+import { initI18n, loadCatalog, tr, useI18nVersion } from "@/lib/i18n";
 import { useAuth } from "@/store/auth";
 // Side effect: catch the browser's install prompt as early as it fires, so the
 // "Install app" button can open it later.
@@ -55,6 +55,16 @@ export default function App({ Component, pageProps }: AppProps) {
   const i18nVersion = useI18nVersion();
   return (
     <div data-app-root className={`${brand.variable} font-sans`}>
+      {process.env.NEXT_PUBLIC_HYCANVAS_SOURCE_URL && (
+        <a
+          className="fixed bottom-2 end-2 z-40 rounded-md border border-neutral-300 bg-surface px-2 py-1 text-xs font-medium text-neutral-800 underline shadow-sm focus-visible:outline-2"
+          href={process.env.NEXT_PUBLIC_HYCANVAS_SOURCE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {tr("app.source_offer")}
+        </a>
+      )}
       <ToastProvider>
         <Component key={i18nVersion} {...pageProps} />
         {/* Service worker: offline shell and the "new version" reload offer.

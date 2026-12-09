@@ -12,6 +12,7 @@ Everything in HyCanvas is free: no tiers, no paywalls, no watermarks. These page
 ## Operator guides
 
 - [Installing HyCanvas](setup-wizard.md), the first-run setup wizard, step by step.
+- [Deploying via Docker Hub](dockerhub-deployment.md), building, publishing multi-arch images, and running digest-pinned releases.
 - [Self-hosting, Production](self-hosting.md#production), building, the service commands, reverse proxies, Google sign-in, and storage migration.
 - [Self-hosting, Environment Variables](self-hosting.md#environment-variables), every configuration knob.
 
@@ -21,6 +22,7 @@ Everything in HyCanvas is free: no tiers, no paywalls, no watermarks. These page
 
 ## Project references
 
+- [Named template variables](named-template-variables.md), editor bindings, `/api/v2` discovery, JSON Schema, and stateless rendering.
 - [`roadmap/`](roadmap/README.md), forward-looking specs for work not yet built, with per-area shipped/remaining status.
 - [`shipped/`](shipped/README.md), archived specs for features that already ship (the code is their source of truth).
 

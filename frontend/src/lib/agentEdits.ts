@@ -14,6 +14,7 @@
 
 import { replayAgentEdit, type EditOp } from "@hc/editops";
 import type { DesignFile } from "@hc/schema";
+import { isNamedTemplateReplay, replayNamedTemplate } from "@/lib/namedTemplates";
 import { oc } from "@/lib/sdk";
 import { useEditor } from "@/store/editor";
 import { usePresence } from "@/store/presence";
@@ -106,7 +107,10 @@ async function replayOnce(designId: string, getDoc: () => DesignDoc | null): Pro
     let outcome: "applied" | "skipped" = "applied";
     doc.applyExternalEdit(() => {
       const file = useEditor.getState().doc as DesignFile;
-      const result = replayAgentEdit(file, edit.id, ops);
+      const patch = edit.ops.length === 1 ? edit.ops[0] : undefined;
+      const result = isNamedTemplateReplay(patch)
+        ? replayNamedTemplate(file, edit.id, patch)
+        : replayAgentEdit(file, edit.id, ops);
       if (result.status === "failed") {
         // The live document moved on in a way this edit cannot apply over;
         // the saved version still has it. Nothing was changed here.

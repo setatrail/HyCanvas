@@ -3,7 +3,7 @@
 // template's (deep-copied) pages onto a clone of the target. Inherited stock
 // attributions have their node ids remapped to the copy so credits stay correct.
 
-import type { DesignFile } from "@hc/schema";
+import { storedTemplateFields, type DesignFile } from "@hc/schema";
 import type { AttributionEntry } from "@hc/stock";
 import { deepCopyDesign, type DeepCopyOptions } from "./deepcopy";
 import { readLockedRegions, remapLockedRegions, withLockedRegions } from "./lockedregions";
@@ -57,6 +57,8 @@ export function applyTemplateIntoExisting(
   const clone: DesignFile = JSON.parse(JSON.stringify(target));
   const { file: copied, idMap } = deepCopyDesign(templateFile, opts);
   clone.pages.push(...copied.pages);
+  const fields = storedTemplateFields(copied);
+  if (fields.length) clone.meta = { ...clone.meta, brandEditableFields: [...storedTemplateFields(clone), ...fields] };
   // Merge the template's remapped locked regions onto the target's existing
   // ones so appended brand pages stay layout-locked too.
   const merged = [
