@@ -1729,7 +1729,7 @@ export function PresentMode({ onClose }: { onClose: () => void }) {
       const a = interaction.action;
       if (a.kind === "open-link") {
         if (a.link.kind === "url" || a.link.kind === "email") {
-          const href = a.link.kind === "email" ? `mailto:${a.link.target}` : a.link.target;
+          const href = a.link.kind === "email" ? `mailto:${a.link.target.replace(/^mailto:/i, "")}` : a.link.target;
           // Refuse unsafe schemes (links can carry arbitrary strings from
           // per-range text links, templates, or AI output).
           if (/^\s*(javascript|data|vbscript):/i.test(href)) return true;

@@ -2,7 +2,7 @@
 // hit-testing, bounds, and serialization, so tree-walk logic lives in one place
 //.
 
-import type { Node, GroupNode, FrameNode, GridNode } from "./schema";
+import type { DesignFile, ElementLink, Node, Page, StoredTemplateField, GroupNode, FrameNode, GridNode } from "./schema";
 
 export type ContainerNode = GroupNode | FrameNode | GridNode;
 
@@ -122,4 +122,33 @@ export function maxDepth(nodes: Node[]): number {
     if (info.depth > max) max = info.depth;
   });
   return max;
+}
+
+export function storedTemplateFields(file: DesignFile): StoredTemplateField[] {
+  const fields = file.meta?.brandEditableFields;
+  return Array.isArray(fields)
+    ? fields.filter((field): field is StoredTemplateField => !!field && typeof field === "object" && typeof field.nodeId === "string")
+    : [];
+}
+
+export function remapTemplateFields(file: DesignFile, ids: ReadonlyMap<string, string>): StoredTemplateField[] {
+  return storedTemplateFields(file).flatMap((field) => {
+    const nodeId = ids.get(field.nodeId);
+    return nodeId ? [{ ...field, nodeId }] : [];
+  });
+}
+
+/** Rewrite navigation that targets a copied page. Keep references outside the copied set. */
+export function remapTemplatePageLinks(pages: Page[], ids: ReadonlyMap<string, string>): void {
+  function remapLink(link?: ElementLink) {
+    if (link?.kind === "page") link.target = ids.get(link.target) ?? link.target;
+  }
+  function visit(node: Node) {
+    remapLink(node.link);
+    const action = node.interaction?.action;
+    if (action?.kind === "open-link") remapLink(action.link);
+    if (action?.kind === "navigate" && action.pageId) action.pageId = ids.get(action.pageId) ?? action.pageId;
+    childNodesOf(node).forEach(visit);
+  }
+  pages.forEach((page) => page.children.forEach(visit));
 }

@@ -3,6 +3,9 @@
 // store bumps `rev` so the canvas rebuilds the scene and panels recompute. The
 // authoritative CRDT document and the global undo stack arrive with docs 16/10.
 
+import { remapTemplateFields, remapTemplatePageLinks, type NamedTemplateOptions } from "@hc/schema";
+import type { NamedTemplateCapabilities } from "@hc/sdk";
+import { pruneTemplateBindings, storedTemplateFields, templateBindingKind, templateNodeMap } from "@/lib/namedTemplates";
 import { create } from "zustand";
 import {
   createBlankDesign,
@@ -401,6 +404,7 @@ interface EditorState {
    * surface reads its sub-object and writes the next version back through here.
    */
   setDocMeta(patch: Record<string, unknown>): void;
+  setTemplateVariable(id: string, variable: string, options: NamedTemplateOptions, capabilities: NamedTemplateCapabilities): string | undefined;
 
   // history time machine: read-only preview of a past version.
   /** When set, the canvas is showing a historical version read-only; carries the
@@ -1699,14 +1703,31 @@ export const useEditor = create<EditorState>((set, get) => {
   // turn, before its undo entry exists, so the id has to be readable during it.
   let activeTurnId: string | null = null;
   const perform = (redo: () => void, undo: () => void) => {
-    redo();
+    let removedFields: ReturnType<typeof storedTemplateFields> | undefined;
+    const apply = () => {
+      const beforeFields = get().doc.meta?.brandEditableFields;
+      redo();
+      const doc = get().doc;
+      const pruned = pruneTemplateBindings(doc);
+      if (pruned) {
+        removedFields = Array.isArray(beforeFields) ? beforeFields : [];
+        doc.meta = { ...doc.meta, brandEditableFields: pruned };
+      } else {
+        removedFields = undefined;
+      }
+    };
+    apply();
     if (suppressHistory > 0 || get().collabUndo) {
       set((s) => ({ rev: s.rev + 1 }));
       return;
     }
+    const revert = () => {
+      undo();
+      if (removedFields) get().doc.meta = { ...get().doc.meta, brandEditableFields: removedFields };
+    };
     set((s) => ({
       rev: s.rev + 1,
-      undoStack: [...s.undoStack, { undo, redo }],
+      undoStack: [...s.undoStack, { undo: revert, redo: apply }],
       redoStack: [],
     }));
   };
@@ -3343,6 +3364,57 @@ export const useEditor = create<EditorState>((set, get) => {
           get().doc.meta = structuredClone(prev);
         },
       );
+    },
+
+    setTemplateVariable: (id, variable, options, capabilities) => {
+      const { doc } = get();
+      const nodes = templateNodeMap(doc);
+      const node = nodes.get(id);
+      const kind = templateBindingKind(node);
+      if (!kind || node?.locked || editBlocked(id) || !usePresence.getState().canEdit() || get().readonlyPreview()) {
+        return tr("editor.variable_readonly");
+      }
+      const fields = storedTemplateFields(doc);
+      const existing = fields.find((field) => field.nodeId === id);
+      const c = options.constraints;
+      if (variable) {
+        if (variable.length > 160 || !/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/.test(variable)) {
+          return tr("editor.variable_invalid");
+        }
+        if (variable.split(".").some((part) => capabilities.reserved.includes(part))) return tr("editor.variable_reserved");
+        if (c?.maxChars !== undefined && (!Number.isSafeInteger(c.maxChars) || c.maxChars <= 0) ||
+          c?.aspect !== undefined && (!Number.isFinite(c.aspect) || c.aspect <= 0)) {
+          return tr("editor.variable_constraints_invalid");
+        }
+        for (const other of fields) {
+          if (other.nodeId === id || !other.variable || !nodes.has(other.nodeId)) continue;
+          if (variable.startsWith(other.variable + ".") || other.variable.startsWith(variable + ".")) {
+            return tr("editor.variable_overlap");
+          }
+          if (variable !== other.variable) continue;
+          const aspect = (other.named ?? other).constraints?.aspect;
+          if (kind !== templateBindingKind(nodes.get(other.nodeId)) ||
+            c?.aspect !== undefined && aspect !== undefined && c.aspect !== aspect) {
+            return tr("editor.variable_incompatible");
+          }
+        }
+      }
+      const next = existing && existing.legacy !== false ? { ...existing } : undefined;
+      if (next) {
+        delete next.named;
+        delete next.variable;
+      }
+      const row = !variable ? next : {
+        ...(next ?? { nodeId: id, legacy: false, kind, label: variable }),
+        variable,
+        named: options,
+      };
+      if (JSON.stringify(existing) !== JSON.stringify(row)) {
+        const updated = fields.filter((field) => field.nodeId !== id);
+        if (row) updated.splice(existing ? fields.indexOf(existing) : updated.length, 0, row);
+        get().setDocMeta({ brandEditableFields: updated });
+      }
+      return undefined;
     },
 
     setViewport: (v) =>
@@ -5828,12 +5900,15 @@ export const useEditor = create<EditorState>((set, get) => {
       // mixed-size document.
       const cur = doc.pages[Math.min(get().activePage, Math.max(0, doc.pages.length - 1))];
       const target = cur && cur.width > 0 && cur.height > 0 ? { width: cur.width, height: cur.height } : null;
+      const templateIds = new Map<string, string>();
       const made = pages.map((p, i) => {
         const page = structuredClone(p) as Page & { name?: string; readingOrder?: string[] };
         page.id = `page_${crypto.randomUUID().slice(0, 12)}`;
+        templateIds.set(p.id, page.id);
         page.name = pages.length > 1 ? `${title} ${i + 1}` : title;
         const remapped = remapIds(structuredClone(p.children ?? []) as Node[], idGen);
         page.children = remapped.nodes as never[];
+        for (const [before, after] of remapped.idMap) templateIds.set(before, after);
         // The authored screen-reader order references the ORIGINAL node ids;
         // carry it across the remap (dropping any id that no longer resolves)
         // or the appended page would silently fall back to z-order.
@@ -5854,6 +5929,29 @@ export const useEditor = create<EditorState>((set, get) => {
         }
         return page;
       });
+      remapTemplatePageLinks(made, templateIds);
+      const insertedFields = remapTemplateFields(file, templateIds);
+      const previousFields = storedTemplateFields(doc);
+      if (insertedFields.some((field) => field.variable)) {
+        const replaced = opts?.replaceActive && cur
+          ? templateNodeMap({ ...doc, pages: [cur] })
+          : new Map<string, Node>();
+        const allNodes = templateNodeMap({ ...doc, pages: [...doc.pages, ...made] });
+        const existing = previousFields.filter((field) => field.variable && !replaced.has(field.nodeId));
+        for (const field of insertedFields) {
+          const base = field.variable;
+          if (!base) continue;
+          for (const before of existing) {
+            const other = before.variable!;
+            if (base.startsWith(other + ".") || other.startsWith(base + ".")) return false;
+            if (other !== base) continue;
+            const a = (before.named ?? before).constraints?.aspect;
+            const b = (field.named ?? field).constraints?.aspect;
+            if (templateBindingKind(allNodes.get(field.nodeId)) !== templateBindingKind(allNodes.get(before.nodeId)) ||
+              a !== undefined && b !== undefined && a !== b) return false;
+          }
+        }
+      }
       // Merge the template's asset refs (images render from doc.assets, which
       // re-registers on every rev); refs the doc already has are skipped so a
       // re-apply cannot duplicate them.
@@ -5882,10 +5980,12 @@ export const useEditor = create<EditorState>((set, get) => {
           const fresh = made.map((m) => structuredClone(m)) as never[];
           if (replace) removed = doc.pages.splice(at, 1, ...fresh)[0] as Page;
           else doc.pages.push(...fresh);
+          if (insertedFields.length) doc.meta = { ...doc.meta, brandEditableFields: [...previousFields, ...insertedFields] };
           set({ activePage: at, selection: [] });
         },
         () => {
           doc.pages.splice(at, made.length, ...(removed ? [removed as never] : []));
+          if (insertedFields.length) doc.meta = { ...doc.meta, brandEditableFields: previousFields };
           for (const a of newAssets) {
             const i = doc.assets.findIndex((x) => x.id === a.id);
             if (i >= 0) doc.assets.splice(i, 1);

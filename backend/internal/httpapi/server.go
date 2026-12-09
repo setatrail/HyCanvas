@@ -49,6 +49,7 @@ type Deps struct {
 	DB            *pgxpool.Pool
 	Logger        *slog.Logger
 	Version       string // build version stamped via -ldflags; "dev" when un-stamped
+	SourceURL     string // immutable corresponding source archive for this build
 	Accounts      *accounts.Service
 	APIKeys       *apikeys.Service
 	Persistence   *persistence.Service
@@ -95,6 +96,7 @@ func NewRouter(d Deps) http.Handler {
 		r.Use(corsMiddleware(d.AllowOrigin))
 	}
 	r.Use(accessLog(d.Logger))
+	sourceURL := mountSourceOffer(r, d.SourceURL)
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "version": d.Version})
@@ -116,12 +118,16 @@ func NewRouter(d Deps) http.Handler {
 	}
 
 	// F40 E06: the embedded API reference (no auth; describes, never exposes).
-	mountAPIDocs(r)
+	mountAPIDocs(r, sourceURL)
 
 	// F40 E07: the MCP endpoint (API-key auth only), at the root like
 	// /realtime - it is a protocol surface, not an /api/v1 REST route.
 	if d.APIKeys != nil && d.Accounts != nil && d.AIStudio != nil && d.Persistence != nil && d.Jobs != nil && d.Sharing != nil && d.Templates != nil {
 		mountMCP(r, d.APIKeys, d.Accounts, d.AIStudio, d.AI, d.Uploads, d.Stock, d.Brand, d.Persistence, d.Jobs, d.Sharing, d.Templates, d.Realtime)
+	}
+
+	if d.Accounts != nil && d.Persistence != nil && d.Templates != nil {
+		mountNamedTemplates(r, d)
 	}
 
 	// The /api/v1 surface. Ported modules register their routes here; until a

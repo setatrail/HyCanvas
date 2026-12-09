@@ -285,6 +285,22 @@ export interface CornerRadius {
   bottomLeft: number;
 }
 
+export type TemplateBindingKind = "text" | "image" | "properties";
+
+export interface NamedTemplateOptions {
+  label?: string;
+  hint?: string;
+  constraints?: { required?: boolean; maxChars?: number; aspect?: number };
+}
+
+export interface StoredTemplateField extends NamedTemplateOptions {
+  nodeId: string;
+  kind?: TemplateBindingKind | "color";
+  variable?: string;
+  legacy?: boolean;
+  named?: NamedTemplateOptions;
+}
+
 export interface ElementLink {
   kind: "url" | "page" | "anchor" | "email";
   target: string;

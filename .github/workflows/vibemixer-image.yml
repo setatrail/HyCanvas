@@ -1,0 +1,46 @@
+name: Vibemixer HyCanvas image
+
+on:
+  push:
+    branches: [vibemixer-production]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: docker.io/fmatuszewski/hycanvas
+
+jobs:
+  publish:
+    if: github.repository == 'setatrail/HyCanvas' && github.ref == 'refs/heads/vibemixer-production'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: Log in to Docker Hub
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          test -n "$DOCKERHUB_TOKEN" || { echo "::error::Set the DOCKERHUB_TOKEN secret with write access to $IMAGE"; exit 1; }
+          docker login docker.io --username fmatuszewski --password-stdin <<< "$DOCKERHUB_TOKEN"
+      - name: Build and publish the revision
+        run: |
+          SOURCE="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          ARCHIVE="${SOURCE}/archive/${GITHUB_SHA}.tar.gz"
+          docker buildx build --push \
+            --platform linux/amd64,linux/arm64 \
+            --build-arg "VERSION=$GITHUB_SHA" \
+            --build-arg "SOURCE_URL=$ARCHIVE" \
+            --label "org.opencontainers.image.source=$SOURCE" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.licenses=AGPL-3.0-only" \
+            --tag "$IMAGE:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/hycanvas-image.json" .
+          DIGEST=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/hycanvas-image.json")
+          {
+            echo "## Published HyCanvas image"
+            echo "- Image: \`$IMAGE@$DIGEST\`"
+            echo "- Revision: \`$GITHUB_SHA\`"
+            echo "- [Corresponding source]($ARCHIVE)"
+          } >> "$GITHUB_STEP_SUMMARY"

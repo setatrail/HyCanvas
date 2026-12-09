@@ -3,18 +3,13 @@
 // new page ids, and new node ids (with internal references rewritten). Editing
 // or deleting the source never affects a design created from this copy.
 
-import { childrenOf, type DesignFile, type Node } from "@hc/schema";
+import { childNodesOf, remapTemplateFields, remapTemplatePageLinks, type DesignFile, type Node } from "@hc/schema";
 
 type AnyRec = Record<string, unknown>;
 
 function visitTree(node: Node, fn: (n: Node) => void): void {
   fn(node);
-  for (const c of childrenOf(node)) visitTree(c, fn);
-  const rec = node as unknown as AnyRec;
-  if (node.type === "mask" && rec.child) visitTree(rec.child as Node, fn);
-  if (node.type === "boolean" && Array.isArray(rec.operands)) {
-    for (const op of rec.operands as Node[]) visitTree(op, fn);
-  }
+  for (const c of childNodesOf(node)) visitTree(c, fn);
 }
 
 let counter = 0;
@@ -70,5 +65,9 @@ export function deepCopyDesign(file: DesignFile, opts: DeepCopyOptions = {}): De
     }
   }
 
+  if (Array.isArray(clone.meta?.brandEditableFields)) {
+    clone.meta.brandEditableFields = remapTemplateFields(clone, idMap);
+  }
+  remapTemplatePageLinks(clone.pages, idMap);
   return { file: clone, idMap };
 }

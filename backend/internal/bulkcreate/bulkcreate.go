@@ -95,6 +95,7 @@ func (s *Service) Autofill(ctx context.Context, userID, designID string, values 
 	if err != nil {
 		return err
 	}
+	values = legacyValues(loaded.File, values)
 	if ok, reason := ValidateFillRow(fromEditableFields(raw), values); !ok {
 		return errBad(reason)
 	}
@@ -164,6 +165,7 @@ func (s *Service) resolveBase(ctx context.Context, userID string, in Input) (map
 		if err != nil {
 			return nil, nil, "", err
 		}
+		templates.AddSeedFields(file, ffRaw)
 		return file, fromRawFields(ffRaw), tmpl.Title, nil
 	}
 	if in.SourceDesignID != "" {

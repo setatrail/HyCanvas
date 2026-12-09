@@ -99,6 +99,19 @@ jobs:
   backend:
     name: Go backend
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/hycanvas?timezone=UTC
+      JWT_SECRET: ci-only-not-a-secret-0000000000000000000000000000000000
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hycanvas
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -110,9 +123,7 @@ jobs:
           cache-dependency-path: backend/go.sum
       - run: go vet ./...
       - run: go build ./...
-      # Database-integration tests skip automatically when DATABASE_URL is unset;
-      # the rest of the suite runs here. To run them in CI, add a postgres service,
-      # set DATABASE_URL + JWT_SECRET, and run `go run ./cmd/migrate` first.
+      - run: go run ./cmd/migrate
       - run: go test ./...
 
   backend-windows:

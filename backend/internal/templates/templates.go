@@ -308,7 +308,9 @@ func (s *Service) Apply(ctx context.Context, userID, templateID, workspaceID str
 	var title string
 	if seed, ok := findSeed(templateID); ok {
 		_ = json.Unmarshal(seed.File, &file)
-		title = seed.toTemplate().Title
+		t := seed.toTemplate()
+		title = t.Title
+		AddSeedFields(file, t.FillableFields)
 	} else {
 		row, err := s.getRow(ctx, templateID)
 		if err != nil {

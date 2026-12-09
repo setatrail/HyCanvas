@@ -6,7 +6,7 @@
 # ---------------------------------------------------------------------------
 # Stage 1: build the frontend static export
 # ---------------------------------------------------------------------------
-FROM node:24-bookworm AS frontend
+FROM docker.io/library/node:24-bookworm AS frontend
 WORKDIR /app
 COPY . .
 # The lockfile records every platform's native deps (lightningcss, swc, rollup)
@@ -14,12 +14,13 @@ COPY . .
 # platform and the image stays exactly reproducible.
 RUN npm ci --no-audit --no-fund
 # build:dist -w frontend bakes NEXT_PUBLIC_BACKEND_URL=/api into the export.
-RUN npm run build:packages && npm run build:dist -w frontend
+ARG SOURCE_URL
+RUN npm run build:packages && NEXT_PUBLIC_HYCANVAS_SOURCE_URL="${SOURCE_URL}" npm run build:dist -w frontend
 
 # ---------------------------------------------------------------------------
 # Stage 2: build the Go backend binary
 # ---------------------------------------------------------------------------
-FROM golang:1.26-bookworm AS backend
+FROM docker.io/library/golang:1.26-bookworm AS backend
 WORKDIR /src
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
@@ -31,14 +32,15 @@ COPY --from=frontend /app/frontend/out ./internal/webui/public
 # frontend in; migrations, seed catalogs, and fonts are always embedded. VERSION
 # is stamped into the binary for boot logs and the health endpoints.
 ARG VERSION=docker
+ARG SOURCE_URL
 RUN CGO_ENABLED=0 go build -tags embed -trimpath \
-    -ldflags "-s -w -X main.version=${VERSION}" \
+    -ldflags "-s -w -X main.version=${VERSION} -X main.sourceURL=${SOURCE_URL}" \
     -o /out/hycanvas ./cmd/api
 
 # ---------------------------------------------------------------------------
 # Stage 3: runtime
 # ---------------------------------------------------------------------------
-FROM debian:bookworm-slim AS runtime
+FROM docker.io/library/debian:bookworm-slim AS runtime
 WORKDIR /app
 
 # ffmpeg: video export. ca-certificates: outbound TLS (AI providers, SSO).

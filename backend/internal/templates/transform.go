@@ -48,10 +48,29 @@ func deepCopyDesign(file map[string]any) (map[string]any, map[string]string) {
 			})
 		}
 	}
+	meta := asObj(clone["meta"])
+	if fields := asArr(meta["brandEditableFields"]); fields != nil {
+		remapped := []any{}
+		for _, entry := range fields {
+			if field := asObj(entry); idMap[asStr(field["nodeId"])] != "" {
+				field["nodeId"] = idMap[asStr(field["nodeId"])]
+				remapped = append(remapped, field)
+			}
+		}
+		meta["brandEditableFields"] = remapped
+	}
 	// Rewrite connector endpoint attachments pointing within the copied design.
 	for _, p := range asArr(clone["pages"]) {
 		for _, root := range asArr(asObj(p)["children"]) {
 			visitTree(asObj(root), func(n map[string]any) {
+				interaction := asObj(n["interaction"])
+				action := asObj(interaction["action"])
+				if asStr(action["kind"]) == "navigate" && asStr(action["to"]) == "page" {
+					remapRef(action, "pageId", idMap)
+				}
+				remapPageLink(asObj(action["link"]), idMap)
+				remapPageLink(asObj(n["link"]), idMap)
+				remapRef(asObj(interaction["actionV2"]), "targetNodeId", idMap)
 				if asStr(n["type"]) != "connector" {
 					return
 				}
@@ -71,6 +90,18 @@ func deepCopyDesign(file map[string]any) (map[string]any, map[string]string) {
 		}
 	}
 	return clone, idMap
+}
+
+func remapRef(object map[string]any, key string, ids map[string]string) {
+	if newID, ok := ids[asStr(object[key])]; ok {
+		object[key] = newID
+	}
+}
+
+func remapPageLink(link map[string]any, ids map[string]string) {
+	if asStr(link["kind"]) == "page" {
+		remapRef(link, "target", ids)
+	}
 }
 
 func visitTree(node map[string]any, fn func(map[string]any)) {

@@ -7,6 +7,7 @@ package bulkcreate
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 )
 
 // FillValue is one field's value: text fields use Text, image fields use ImageURL.
@@ -114,24 +115,29 @@ func fillTextNode(node map[string]any, text string) bool {
 
 // fillImageNode points an image node (or a node's first image fill) at imageURL.
 func fillImageNode(node map[string]any, imageURL string) bool {
-	src := map[string]any{"assetId": imageURL, "naturalWidth": 0, "naturalHeight": 0}
-	if t, _ := node["type"].(string); t == "image" {
-		node["source"] = src
-		delete(node, "crop")
-		return true
+	target := imageTarget(node)
+	if target == nil {
+		return false
+	}
+	setImageSource(target, imageURL, 0, 0)
+	return true
+}
+
+func imageTarget(node map[string]any) map[string]any {
+	if node["type"] == "image" {
+		return node
 	}
 	for _, f := range asArr(node["fills"]) {
-		fm := asObj(f)
-		if fm == nil {
-			continue
-		}
-		if ft, _ := fm["type"].(string); ft == "image" {
-			fm["source"] = src
-			delete(fm, "crop")
-			return true
+		if m := asObj(f); m["type"] == "image" {
+			return m
 		}
 	}
-	return false
+	return nil
+}
+
+func setImageSource(target map[string]any, id string, width, height int) {
+	target["source"] = map[string]any{"assetId": id, "naturalWidth": float64(width), "naturalHeight": float64(height)}
+	delete(target, "crop")
 }
 
 // ApplyFill substitutes a row of values into a clone of file. ids are preserved
@@ -156,6 +162,18 @@ func ApplyFill(file map[string]any, values FillValues) map[string]any {
 		}
 	}
 	return clone
+}
+
+// legacyValues excludes explicitly named-only nodes without changing v1's treatment of other IDs.
+func legacyValues(file map[string]any, values FillValues) FillValues {
+	out := maps.Clone(values)
+	for _, entry := range asArr(asObj(file["meta"])[editableFields]) {
+		row := asObj(entry)
+		if row["legacy"] == false {
+			delete(out, str(row["nodeId"]))
+		}
+	}
+	return out
 }
 
 // ValidateFillRow checks a row against the fields' constraints, returning the

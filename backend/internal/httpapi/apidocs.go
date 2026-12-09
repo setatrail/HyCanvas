@@ -7,6 +7,7 @@ package httpapi
 import (
 	_ "embed"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -14,14 +15,18 @@ import (
 //go:embed apidocs/openapi.json
 var openapiJSON []byte
 
-func mountAPIDocs(r chi.Router) {
+func mountAPIDocs(r chi.Router, sourceURL string) {
 	r.Get("/api/docs/openapi.json", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_, _ = w.Write(openapiJSON)
 	})
 	r.Get("/api/docs", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write([]byte(apiDocsHTML))
+		source := ""
+		if sourceURL != "" {
+			source = `<p><a href="/api/source">Download the corresponding HyCanvas source code</a>.</p>`
+		}
+		_, _ = w.Write([]byte(strings.Replace(apiDocsHTML, "<!-- source-offer -->", source, 1)))
 	})
 }
 
@@ -49,7 +54,23 @@ const apiDocsHTML = `<!doctype html>
 </head>
 <body>
 <h1>HyCanvas Generation API</h1>
+<!-- source-offer -->
 <p>Generate complete, editable presentations programmatically. Machine contract: <a href="/api/docs/openapi.json">openapi.json</a>.</p>
+
+<h2>Named template variables</h2>
+<p><code>/api/v2</code> uses nested JSON and workspace-scoped credentials. Discover bindings with
+<code>GET /api/v2/templates/{id}/fillable-fields</code> and validate input against
+<code>GET /api/v2/templates/{id}/schema</code> (the <code>read</code> scope).</p>
+<pre><code>POST /api/v2/templates/{id}/render.pdf
+Content-Type: application/json
+
+{"main":{"title":{"text":"Annual conference"}}}</code></pre>
+<p>Rendering needs the <code>export</code> scope and supports hyc, pdf, svg, png and jpg.
+Apply uses <code>{"workspaceId":"…","data":{…}}</code>, autofill uses
+<code>{"data":{…}}</code>, and bulk create uses <code>dataRows</code>. These writes need the
+<code>write</code> scope. To replace named assignments on a design or template, PUT its descriptor
+array to the fillable-fields endpoint with the current <code>ETag</code> in <code>If-Match</code>.
+Reload the descriptor list on <code>409 Conflict</code>.</p>
 
 <h2>Authentication</h2>
 <p>A workspace admin mints an API key in <b>Dashboard &gt; Members &gt; API keys</b>. The key is shown once. Send it as a bearer token:</p>

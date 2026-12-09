@@ -66,6 +66,7 @@ var localhostOriginRE = regexp.MustCompile(`^https?://(localhost|127\.0\.0\.1)(:
 // "dev" for un-stamped builds (go run, plain go build). Logged on boot and
 // surfaced at /healthz and /api/v1/_go/health for deployment debugging.
 var version = "dev"
+var sourceURL string
 
 func main() {
 	// `hycanvas service ...` manages the background process (pidfile + logfile)
@@ -412,6 +413,7 @@ func main() {
 			DB:            pool,
 			Logger:        logger,
 			Version:       version,
+			SourceURL:     sourceURL,
 			Accounts:      acct,
 			APIKeys:       apikeys.NewService(pool),
 			Persistence:   persist,
