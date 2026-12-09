@@ -12,6 +12,7 @@ Everything in HyCanvas is free: no tiers, no paywalls, no watermarks. These page
 ## Operator guides
 
 - [Installing HyCanvas](setup-wizard.md), the first-run setup wizard, step by step.
+- [Deploying via Docker Hub](dockerhub-deployment.md), building, publishing multi-arch images, and running digest-pinned releases.
 - [Self-hosting, Production](self-hosting.md#production), building, the service commands, reverse proxies, Google sign-in, and storage migration.
 - [Self-hosting, Environment Variables](self-hosting.md#environment-variables), every configuration knob.
 

@@ -22,6 +22,17 @@ Use strict TypeScript and match surrounding code, typically two-space indentatio
 
 Use Vitest for `*.test.ts` and frontend `*.test.tsx` files and Go's testing package for colocated `*_test.go` files. Run a focused suite with `npm test -w @hc/formula` or `(cd backend && go test ./internal/httpapi)`. Database integration tests require a configured test database and applied migrations.
 
+## Public Repository Safety and Pre-Push Checks
+
+This is a **public repository** that can be read by anybody.
+
+- **Never publish Vibemixer-specific deployment instructions** in this repository (no Dokploy/VPS topology, internal hostnames or domains, container/volume/project IDs, or private rollout runbooks). Keep generic container/Docker Hub documentation in `docs/`, and keep Vibemixer-specific deployment runbooks in the separate private repository.
+- **Never commit passwords, tokens, API keys, JWT/OIDC secrets, database credentials, private keys, or `.env` files**, even in examples, logs, or docs. Use placeholders only.
+- **Always check for problems before every `git push`**:
+  1. Review all staged and unpushed changes (`git status`, `git diff`, and `git log -p origin/<branch>..HEAD`) for secrets, passwords, Vibemixer-specific deployment details, private infrastructure references, or unintended files.
+  2. Verify markdown links, formatting, and change-log entries are accurate.
+  3. Run `npm run lint` and relevant test suites (plus `npm run build:dist` for build-affecting changes) and resolve any issues before pushing.
+
 ## Commits and Pull Requests
 
 Follow recent Git subjects with a short area prefix and a concrete change, for example `Share dialog: keep the Create link and Invite rows inside the dialog`. Target `development`, explain what changed and why, link the issue, and complete the PR checklist. Run lint and tests, plus the dist build for build-affecting changes. Attach a PNG export of every page for new built-in templates. Sign the CLA when prompted.
