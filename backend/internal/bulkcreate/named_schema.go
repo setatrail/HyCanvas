@@ -56,7 +56,7 @@ func (p *NamedPlan) Schema(title string) (map[string]any, error) {
 		}
 		obj["not"] = schema{
 			"required":   []string{"decorative", "alt"},
-			"properties": schema{"decorative": schema{"const": true}, "alt": schema{"minLength": 1}},
+			"properties": schema{"decorative": schema{"const": true}, "alt": schema{"type": "string", "minLength": 1}},
 		}
 		for _, prop := range namedProperties {
 			if prop.kind != "" && prop.kind != f.Kind {
@@ -112,9 +112,10 @@ func (p *NamedPlan) propertySchema(prop namedProperty, c *NamedConstraints) sche
 		out["format"] = "uri"
 		out["pattern"] = "^([hH][tT][tT][pP][sS]?://|[mM][aA][iI][lL][tT][oO]:)"
 	case "interaction.page":
+		delete(out, "type")
 		out["oneOf"] = []schema{
 			{"type": "integer", "minimum": 1, "maximum": len(p.pages)},
-			{"enum": pageDestinations},
+			{"type": "string", "enum": pageDestinations},
 		}
 	}
 	if prop.kind != "" && c != nil && c.Required {

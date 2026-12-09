@@ -55,6 +55,12 @@ func TestNamedPlanSchemaAndMerge(t *testing.T) {
 		!reflect.DeepEqual(main["required"], []string{"title"}) || text["maxLength"] != 4 || text["minLength"] != 1 {
 		t.Fatalf("unexpected schema: %#v", schema)
 	}
+	conditions := asObj(asObj(title["not"])["properties"])
+	interaction := asObj(asObj(title["properties"])["interaction"])
+	page := asObj(asObj(interaction["properties"])["page"])
+	if asObj(conditions["alt"])["type"] != "string" || page["type"] != nil || len(page["oneOf"].([]map[string]any)) != 2 {
+		t.Fatalf("unexpected accessibility or page schema: %#v %#v", conditions, page)
+	}
 	data := map[string]any{"main": map[string]any{
 		"unused": true,
 		"title":  map[string]any{"text": "Hi", "interaction": map[string]any{"action": "navigate", "page": float64(2)}},
