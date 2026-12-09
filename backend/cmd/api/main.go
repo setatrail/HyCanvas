@@ -198,7 +198,7 @@ func main() {
 		mfaSecret = cfg.JWTSecret
 	}
 	acct := accounts.NewService(pool, cfg.JWTSecret).WithMFASecret(mfaSecret)
-	persist := persistence.NewService(pool).WithStorage(store)
+	persist := persistence.NewService(pool).WithStorage(store).WithSnapshotValidator(bulkcreate.ValidateNamedMetadata)
 	titles := commentsPersist{persist}
 	homeSvc := home.NewService(pool, persist, acct)
 	// The engagement emitter (write side: activity log + notifications) depends

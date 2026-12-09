@@ -29,15 +29,26 @@ type BrandEditableField struct {
 // writeMeta loads the file, applies mutate to a copy of its meta, and records a
 // checkpoint snapshot.
 func (s *Service) writeMeta(ctx context.Context, designID, workspaceID string, authorID *string, mutate func(meta map[string]any)) error {
-	loaded, err := s.LoadFile(ctx, designID, workspaceID)
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(context.WithoutCancel(ctx))
+	scoped := NewService(tx).WithStorage(s.storage)
+	if _, err := scoped.lockWritableDesign(ctx, designID, workspaceID); err != nil {
+		return err
+	}
+	loaded, err := scoped.LoadFile(ctx, designID, workspaceID)
 	if err != nil {
 		return err
 	}
 	meta := metaOf(loaded.File)
 	mutate(meta)
 	next := withMeta(withID(loaded.File, designID), meta)
-	_, _, err = s.writeSnapshot(ctx, designID, next, KindCheckpoint, nil, authorID)
-	return err
+	if _, _, err := scoped.writeSnapshot(ctx, designID, next, KindCheckpoint, nil, authorID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // GetActiveBrandKitID returns meta.brandKitId or "" (doc 18 FR-2).

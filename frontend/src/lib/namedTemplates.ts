@@ -19,6 +19,26 @@ export function templateBindingKind(node: Node | undefined): TemplateBindingKind
   return (node as { fills?: { type: string }[] }).fills?.some((fill) => fill.type === "image") ? "image" : "properties";
 }
 
+export function templateBindingConflict(
+  field: StoredTemplateField,
+  fields: Iterable<StoredTemplateField>,
+  nodes: ReadonlyMap<string, Node>,
+): "overlap" | "incompatible" | undefined {
+  const name = field.variable;
+  if (!name) return;
+  const kind = templateBindingKind(nodes.get(field.nodeId));
+  const aspect = kind === "image" ? (field.named ?? field).constraints?.aspect : undefined;
+  for (const other of fields) {
+    const otherName = other.variable;
+    if (field.nodeId === other.nodeId || !otherName || !nodes.has(other.nodeId)) continue;
+    if (name.startsWith(otherName + ".") || otherName.startsWith(name + ".")) return "overlap";
+    if (name !== otherName) continue;
+    const otherAspect = kind === "image" ? (other.named ?? other).constraints?.aspect : undefined;
+    if (kind !== templateBindingKind(nodes.get(other.nodeId)) ||
+      aspect !== undefined && otherAspect !== undefined && aspect !== otherAspect) return "incompatible";
+  }
+}
+
 export function pruneTemplateBindings(file: DesignFile): StoredTemplateField[] | undefined {
   const fields = storedTemplateFields(file);
   if (!fields.some((field) => field.variable)) return undefined;
@@ -78,6 +98,10 @@ export function replayNamedTemplate(file: DesignFile, id: string, patch: NamedRe
   for (const binding of patch.bindings ?? []) {
     if (binding.after) fields.set(binding.id, binding.after as unknown as StoredTemplateField);
     else fields.delete(binding.id);
+  }
+  for (const binding of patch.bindings ?? []) {
+    const field = fields.get(binding.id);
+    if (field && templateBindingConflict(field, fields.values(), nodes)) return conflict;
   }
   if (patch.bindings?.length) file.meta = { ...file.meta, brandEditableFields: [...fields.values()] };
   for (const asset of patch.assets ?? []) {

@@ -77,4 +77,16 @@ describe("named template properties", () => {
     expect(replayNamedTemplate(file, "edit-1", patch).status).toBe("present");
     expect(node.altText).toBe("Newer caption");
   });
+
+  it("keeps a concurrent binding when a pending API assignment would overlap it", () => {
+    const file = fixture();
+    file.pages[0].children.push(createNode("shape", { id: "local" }));
+    const current = [{ nodeId: "local", variable: "main", kind: "properties", legacy: false }];
+    file.meta.brandEditableFields = current;
+    expect(replayNamedTemplate(file, "remote", {
+      op: "applyNamedTemplate",
+      bindings: [{ id: "shape", after: { nodeId: "shape", variable: "main.card", kind: "properties", legacy: false } }],
+    }).status).toBe("failed");
+    expect(storedTemplateFields(file)).toEqual(current);
+  });
 });

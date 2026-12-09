@@ -19,6 +19,7 @@ import (
 
 	"hycanvas/backend/internal/accounts"
 	"hycanvas/backend/internal/apikeys"
+	"hycanvas/backend/internal/brand"
 	"hycanvas/backend/internal/bulkcreate"
 	"hycanvas/backend/internal/persistence"
 	"hycanvas/backend/internal/realtime"
@@ -57,7 +58,7 @@ func TestNamedTemplateAPIVersions_DB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := persistence.NewService(tx).WithStorage(store)
+	p := persistence.NewService(tx).WithStorage(store).WithSnapshotValidator(bulkcreate.ValidateNamedMetadata)
 	tm := templates.NewService(tx, acct, nil)
 	upload := uploads.NewService(tx, store, acct)
 	var picture bytes.Buffer
@@ -87,7 +88,7 @@ func TestNamedTemplateAPIVersions_DB(t *testing.T) {
 	t.Cleanup(func() { apiKeyAuth, apiKeyDesignWS = previousAuth, previousWS })
 	const archive = "https://example.com/HyCanvas/archive/abc123.tar.gz"
 	r := NewRouter(Deps{Logger: slog.New(slog.DiscardHandler), Persistence: p, Accounts: acct, APIKeys: keys, Templates: tm,
-		Uploads: upload, BulkCreate: bulkcreate.NewService(p, acct, tm), Realtime: realtime.NewHub(nil), SourceURL: archive})
+		Brand: brand.NewService(tx), Uploads: upload, BulkCreate: bulkcreate.NewService(p, acct, tm), Realtime: realtime.NewHub(nil), SourceURL: archive})
 	do := func(method, path, token, body, rev string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -132,6 +133,33 @@ func TestNamedTemplateAPIVersions_DB(t *testing.T) {
 	if err != nil || len(stale) != 1 || !strings.Contains(string(stale[0].Ops), "main.box") {
 		t.Fatalf("missing live replay: %#v %v", stale, err)
 	}
+	snapshotBody := func(file map[string]any) string {
+		t.Helper()
+		raw, err := json.Marshal(map[string]any{"kind": "auto", "file": file})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	snapshotRoute := v1 + d + "/snapshots"
+	do("POST", snapshotRoute, session, snapshotBody(seed), "", 409)
+	if got := do("GET", v2+d+"/fillable-fields", session, "", "", 200); got.Header().Get("ETag") != assigned.Header().Get("ETag") {
+		t.Fatal("the stale autosave rotated the document head")
+	}
+	current, err := p.LoadFile(ctx, row.ID, ws.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refs := bindingRows(current.File)
+	refs["photo"]["variable"] = "main.box.child"
+	do("POST", snapshotRoute, session, snapshotBody(current.File), "", 422)
+	if got := do("GET", v2+d+"/fillable-fields", session, "", "", 200); got.Header().Get("ETag") != assigned.Header().Get("ETag") {
+		t.Fatal("saving incompatible bindings rotated the document head")
+	}
+	refs["photo"]["variable"] = "main.photo"
+	current.File["title"] = "Unrelated local edit"
+	do("POST", snapshotRoute, session, snapshotBody(current.File), "", 201)
+
 	legacy := do("GET", v1+d+"/fillable-fields", session, "", "", 200)
 	if strings.TrimSpace(legacy.Body.String()) != "[]" {
 		t.Fatalf("v1 exposed named descriptors: %s", legacy.Body)

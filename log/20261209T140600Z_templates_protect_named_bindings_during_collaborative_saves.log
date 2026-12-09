@@ -1,0 +1,21 @@
+Commit subject: Templates: protect named bindings during collaborative saves
+Timestamp (UTC): 20261209T140600Z
+
+Summary
+Close PRD v1.3 save and replay gaps by validating the complete set of named bindings on snapshot writes and protecting newer API changes until replay.
+
+Files changed
+- backend/cmd/api/main.go: Apply named metadata validation to manual, automatic, and journal-derived snapshots.
+- backend/internal/bulkcreate/named.go: Validate full-file named metadata and reject invalid or duplicate bindings with a shared descriptor limit.
+- backend/internal/httpapi/named_templates_test.go: Cover stale autosaves, invalid bindings, and successful saves containing the replayed edit.
+- backend/internal/httpapi/persistence.go: Validate named metadata on seeded design creation.
+- backend/internal/httpapi/snapshots.go: Return the existing named validation or revision problem for rejected saves.
+- backend/internal/httpapi/templates.go: Validate named metadata when saving a supplied template file.
+- backend/internal/persistence/brandmeta.go: Serialize legacy metadata writes against other design head changes.
+- backend/internal/persistence/named.go: Lock design heads consistently and detect pending named edits missing from a snapshot.
+- backend/internal/persistence/persistence.go: Wire feature validation into the common snapshot persistence path.
+- backend/internal/persistence/writes.go: Validate and save snapshots atomically with the replay guard.
+- frontend/src/components/editor/NodeVariableSection.test.tsx: Verify replay preserves a concurrent incompatible binding.
+- frontend/src/lib/namedTemplates.ts: Share namespace conflict checks and run them before live replay mutates the document.
+- frontend/src/store/editor.ts: Reuse the same conflict checks for assignments and template copies.
+- log/20261209T140600Z_templates_protect_named_bindings_during_collaborative_saves.log: Record this change request and its file modifications.

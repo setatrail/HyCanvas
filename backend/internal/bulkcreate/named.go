@@ -12,6 +12,7 @@ import (
 )
 
 const editableFields = "brandEditableFields"
+const maxNamedFields = 500
 
 type NamedConstraints struct {
 	Required bool     `json:"required,omitempty"`
@@ -171,20 +172,47 @@ type NamedPlan struct {
 	unmappedRequired bool
 }
 
+// ValidateNamedMetadata applies the named contract to full-file writes from the editor.
+func ValidateNamedMetadata(file map[string]any) error {
+	for _, entry := range asArr(asObj(file["meta"])[editableFields]) {
+		raw := asObj(entry)
+		if _, present := raw["variable"]; present {
+			_, err := PlanNamed(file)
+			return err
+		}
+	}
+	return nil
+}
+
 // PlanNamed reads assignments without changing the source or projecting them onto v1.
 func PlanNamed(file map[string]any) (*NamedPlan, error) {
 	plan := &NamedPlan{Fields: []NamedField{}, pages: asArr(file["pages"])}
 	groups, seen := map[string]*namedGroup{}, map[string]bool{}
+	namedCount := 0
 	for _, entry := range asArr(asObj(file["meta"])[editableFields]) {
 		raw := asObj(entry)
+		if value, present := raw["variable"]; present {
+			if _, ok := value.(string); !ok {
+				return nil, invalid("fields", "variable must be a string")
+			}
+		}
 		id, base := str(raw["nodeId"]), str(raw["variable"])
+		if base != "" {
+			namedCount++
+			if namedCount > maxNamedFields {
+				return nil, invalid("fields", "too many descriptors")
+			}
+		}
 		if id == "" {
+			if base != "" {
+				return nil, invalid(base, "assigned node is missing")
+			}
 			continue
 		}
-		if seen[id] && base != "" {
-			return nil, invalid(base, "a node may have only one assignment")
+		if named, found := seen[id]; found && (named || base != "") {
+			return nil, invalid("fields", "a named node may have only one descriptor")
 		}
-		seen[id] = true
+		seen[id] = base != ""
 		legacy := raw["legacy"] != false
 		kind := namedKind(findNode(file, id))
 		if (base == "" || kind == "properties") && legacy && asObj(raw["constraints"])["required"] == true {
@@ -266,7 +294,7 @@ func mergeConstraints(first *NamedField, later NamedField) error {
 
 // ReplaceNamed validates an atomic replacement while preserving existing legacy registrations.
 func ReplaceNamed(file map[string]any, fields []NamedField) (map[string]any, *NamedPlan, error) {
-	if len(fields) > 500 {
+	if len(fields) > maxNamedFields {
 		return nil, nil, invalid("fields", "too many descriptors")
 	}
 	next := cloneFile(file)

@@ -5,7 +5,7 @@
 
 import { remapTemplateFields, remapTemplatePageLinks, type NamedTemplateOptions } from "@hc/schema";
 import type { NamedTemplateCapabilities } from "@hc/sdk";
-import { pruneTemplateBindings, storedTemplateFields, templateBindingKind, templateNodeMap } from "@/lib/namedTemplates";
+import { pruneTemplateBindings, storedTemplateFields, templateBindingConflict, templateBindingKind, templateNodeMap } from "@/lib/namedTemplates";
 import { create } from "zustand";
 import {
   createBlankDesign,
@@ -3386,18 +3386,9 @@ export const useEditor = create<EditorState>((set, get) => {
           c?.aspect !== undefined && (!Number.isFinite(c.aspect) || c.aspect <= 0)) {
           return tr("editor.variable_constraints_invalid");
         }
-        for (const other of fields) {
-          if (other.nodeId === id || !other.variable || !nodes.has(other.nodeId)) continue;
-          if (variable.startsWith(other.variable + ".") || other.variable.startsWith(variable + ".")) {
-            return tr("editor.variable_overlap");
-          }
-          if (variable !== other.variable) continue;
-          const aspect = (other.named ?? other).constraints?.aspect;
-          if (kind !== templateBindingKind(nodes.get(other.nodeId)) ||
-            c?.aspect !== undefined && aspect !== undefined && c.aspect !== aspect) {
-            return tr("editor.variable_incompatible");
-          }
-        }
+        const conflict = templateBindingConflict({ nodeId: id, variable, named: options }, fields, nodes);
+        if (conflict === "overlap") return tr("editor.variable_overlap");
+        if (conflict === "incompatible") return tr("editor.variable_incompatible");
       }
       const next = existing && existing.legacy !== false ? { ...existing } : undefined;
       if (next) {
@@ -5938,19 +5929,8 @@ export const useEditor = create<EditorState>((set, get) => {
           : new Map<string, Node>();
         const allNodes = templateNodeMap({ ...doc, pages: [...doc.pages, ...made] });
         const existing = previousFields.filter((field) => field.variable && !replaced.has(field.nodeId));
-        for (const field of insertedFields) {
-          const base = field.variable;
-          if (!base) continue;
-          for (const before of existing) {
-            const other = before.variable!;
-            if (base.startsWith(other + ".") || other.startsWith(base + ".")) return false;
-            if (other !== base) continue;
-            const a = (before.named ?? before).constraints?.aspect;
-            const b = (field.named ?? field).constraints?.aspect;
-            if (templateBindingKind(allNodes.get(field.nodeId)) !== templateBindingKind(allNodes.get(before.nodeId)) ||
-              a !== undefined && b !== undefined && a !== b) return false;
-          }
-        }
+        const bindings = [...existing, ...insertedFields];
+        if (insertedFields.some((field) => templateBindingConflict(field, bindings, allNodes))) return false;
       }
       // Merge the template's asset refs (images render from doc.assets, which
       // re-registers on every rev); refs the doc already has are skipped so a

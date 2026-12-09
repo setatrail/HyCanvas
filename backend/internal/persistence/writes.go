@@ -212,26 +212,43 @@ func (s *Service) Snapshot(ctx context.Context, designID, workspaceID string, fi
 	if s.storage == nil {
 		return SnapshotRecord{}, ErrNoStorage
 	}
-	d, err := s.requireDesign(ctx, designID, workspaceID, false)
-	if err != nil {
-		return SnapshotRecord{}, err
-	}
 	stored := withID(file, designID)
 	if err := validateForWrite(stored); err != nil {
 		return SnapshotRecord{}, err // ErrInvalidFile: reject before it persists
+	}
+	if s.validateSnapshot != nil {
+		if err := s.validateSnapshot(stored); err != nil {
+			return SnapshotRecord{}, err
+		}
 	}
 	buf, err := serialize(stored)
 	if err != nil {
 		return SnapshotRecord{}, err
 	}
 	sum := checksum(buf)
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return SnapshotRecord{}, err
+	}
+	defer tx.Rollback(context.WithoutCancel(ctx))
+	scoped := NewService(tx).WithStorage(s.storage)
+	d, err := scoped.lockWritableDesign(ctx, designID, workspaceID)
+	if err != nil {
+		return SnapshotRecord{}, err
+	}
+	if err := scoped.checkNamedReplay(ctx, designID, stored); err != nil {
+		return SnapshotRecord{}, err
+	}
 	if kind == KindAuto && d.CurrentSnapshot != nil {
-		if cur, err := s.getSnapshot(ctx, *d.CurrentSnapshot); err == nil && cur.Checksum == sum {
+		if cur, err := scoped.getSnapshot(ctx, *d.CurrentSnapshot); err == nil && cur.Checksum == sum {
 			return toSnapshotRecord(cur), nil
 		}
 	}
-	snap, _, err := s.writeSnapshot(ctx, designID, stored, kind, label, authorID)
+	snap, _, err := scoped.writeSnapshot(ctx, designID, stored, kind, label, authorID)
 	if err != nil {
+		return SnapshotRecord{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return SnapshotRecord{}, err
 	}
 	return toSnapshotRecord(snap), nil
