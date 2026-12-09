@@ -1,8 +1,8 @@
-name: Vibemixer HyCanvas image
+name: Docker Hub image
 
 on:
   push:
-    branches: [vibemixer-production]
+    branches: ['*-production', 'production']
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ env:
 
 jobs:
   publish:
-    if: github.repository == 'setatrail/HyCanvas' && github.ref == 'refs/heads/vibemixer-production'
+    if: github.repository == 'setatrail/HyCanvas' && (endsWith(github.ref_name, '-production') || github.ref_name == 'production')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

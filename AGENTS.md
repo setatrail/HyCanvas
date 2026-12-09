@@ -26,10 +26,10 @@ Use Vitest for `*.test.ts` and frontend `*.test.tsx` files and Go's testing pack
 
 This is a **public repository** that can be read by anybody.
 
-- **Never publish Vibemixer-specific deployment instructions** in this repository (no Dokploy/VPS topology, internal hostnames or domains, container/volume/project IDs, or private rollout runbooks). Keep generic container/Docker Hub documentation in `docs/`, and keep Vibemixer-specific deployment runbooks in the separate private repository.
+- **Never publish private or downstream deployment instructions** in this repository (no private VPS/orchestrator topology, internal hostnames or domains, container/volume/project IDs, private rollout runbooks, or proprietary downstream product names/architecture). Keep generic container/Docker Hub documentation in `docs/`, and keep private deployment runbooks in the separate private repository.
 - **Never commit passwords, tokens, API keys, JWT/OIDC secrets, database credentials, private keys, or `.env` files**, even in examples, logs, or docs. Use placeholders only.
 - **Always check for problems before every `git push`**:
-  1. Review all staged and unpushed changes (`git status`, `git diff`, and `git log -p origin/<branch>..HEAD`) for secrets, passwords, Vibemixer-specific deployment details, private infrastructure references, or unintended files.
+  1. Review all staged and unpushed changes (`git status`, `git diff`, and `git log -p origin/<branch>..HEAD`) for secrets, passwords, private deployment details, downstream product names, internal infrastructure references, or unintended files.
   2. Verify markdown links, formatting, and change-log entries are accurate.
   3. Run `npm run lint` and relevant test suites (plus `npm run build:dist` for build-affecting changes) and resolve any issues before pushing.
 

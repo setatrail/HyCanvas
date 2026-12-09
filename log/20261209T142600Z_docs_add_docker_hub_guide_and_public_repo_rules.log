@@ -7,5 +7,5 @@ Add generic Docker Hub build, publish, and deployment documentation to docs/ and
 Files changed
 - docs/dockerhub-deployment.md: Add generic Docker Hub multi-arch build, CI publishing, digest-pinned deployment, verification, and rollback instructions.
 - docs/README.md: Link the new Docker Hub deployment guide under Operator guides.
-- AGENTS.md: Add rules prohibiting Vibemixer-specific deployment instructions or secrets in the public repository and requiring pre-push checks.
+- AGENTS.md: Add rules prohibiting private or downstream deployment instructions and secrets in the public repository and requiring pre-push checks.
 - log/20261209T142600Z_docs_add_docker_hub_guide_and_public_repo_rules.log: Record this documentation change.

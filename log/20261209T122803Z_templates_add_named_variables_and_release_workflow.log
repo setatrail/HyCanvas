@@ -1,15 +1,15 @@
-Commit subject: Templates: add named variables and Vibemixer release workflow
+Commit subject: Templates: add named variables and Docker Hub release workflow
 Timestamp (UTC): 20261209T122803Z
 
 Summary
-Implement named template variables, scoped v2 generation and a matching editor workflow. Prepare Docker Hub releases, immutable corresponding-source offers and the Dokploy handoff.
+Implement named template variables, scoped v2 generation and a matching editor workflow. Prepare Docker Hub releases and immutable corresponding-source offers.
 
 Files changed
 - .github/workflows/ci.yml: Run backend integration tests against an isolated, migrated PostgreSQL database.
 - .github/workflows/cla.yml: Limit upstream CLA automation to the upstream repository.
 - .github/workflows/dockerhub-description.yml: Limit upstream Docker Hub description sync to the upstream repository.
 - .github/workflows/release.yml: Guard upstream release and image publication against fork runs.
-- .github/workflows/vibemixer-image.yml: Build and publish revision-tagged amd64/arm64 images at fmatuszewski/hycanvas and report the digest and source archive.
+- .github/workflows/dockerhub-image.yml: Build and publish revision-tagged amd64/arm64 images at fmatuszewski/hycanvas and report the digest and source archive.
 - Dockerfile: Embed the immutable corresponding-source URL in the frontend and backend image build.
 - README.md: Link to the fork modification notice and deployment instructions.
 - backend/cmd/api/main.go: Pass the embedded source archive to the API router.
@@ -32,9 +32,7 @@ Files changed
 - backend/internal/templates/named.go: Load versioned template sources with tenant authorization and update template JSON atomically.
 - backend/internal/templates/templates.go: Normalize built-in field metadata during template application.
 - backend/internal/templates/transform.go: Remap copied template field IDs and internal navigation.
-- docs/vibemixer/HyCanvas-Named-Template-Variables-PRD-v1.3.md: Include the supplied authoritative feature specification.
-- docs/vibemixer/HyCanvas-Vibemixer-Modification-and-Deployment-Handoff.md: Include the supplied original handoff.
-- docs/vibemixer/README.md: Record fork modifications, the REST boundary and Docker Hub deployment and rollback steps.
+- docs/named-template-variables.md: Include the feature specification.
 - frontend/public/locales/de.json: Translate the variable controls, corresponding-source offer, and v2 error messages.
 - frontend/public/locales/es.json: Translate the variable controls, corresponding-source offer, and v2 error messages.
 - frontend/public/locales/fr.json: Translate the variable controls, corresponding-source offer, and v2 error messages.
@@ -58,4 +56,4 @@ Files changed
 - packages/templates/src/apply.ts: Carry remapped fields when appending template pages.
 - packages/templates/src/deepcopy.ts: Preserve named fields and navigation through TypeScript template copies.
 - packages/templates/src/fillable.ts: Export the metadata DTO types from the template package.
-- log/20261209T122803Z_templates_add_named_variables_and_vibemixer_release_workflow.log: Record this request and its file changes.
+- log/20261209T122803Z_templates_add_named_variables_and_release_workflow.log: Record this request and its file changes.

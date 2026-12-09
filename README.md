@@ -175,7 +175,8 @@ TypeScript, React and Next.js in the browser, with a scene-graph rendering engin
 ## Going further
 
 - [docs.hycanvas.com](https://docs.hycanvas.com): user guides for the dashboard, the editor and every document type, plus operator guides.
-- [Vibemixer fork and source](docs/vibemixer/README.md): modifications, API integration, Docker Hub, and deployment.
+- [Deploying via Docker Hub](docs/dockerhub-deployment.md): multi-arch Docker Hub builds, digest-pinned releases, and corresponding-source offers.
+- [Named template variables](docs/named-template-variables.md): editor bindings, `/api/v2` discovery, JSON Schema, and stateless rendering.
 - [Self-hosting](docs/self-hosting.md): Docker variants, the prebuilt binary, the production bundle, reverse proxies, uploads and S3, single sign-on, sign-in methods, CAPTCHA, and every environment variable.
 - [DOCKER_SETUP.md](DOCKER_SETUP.md): the full Docker reference.
 - [CONTRIBUTING.md](CONTRIBUTING.md): your first pull request, contributing templates, the repository layout, development setup, scripts, and releases.

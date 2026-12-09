@@ -1,0 +1,17 @@
+Commit subject: Docs: remove private deployment docs and downstream references
+Timestamp (UTC): 20261209T151730Z
+
+Summary
+Remove private downstream deployment guides, handoff notes, and downstream product references from this public repository, keeping generic Docker Hub publishing and named-template documentation.
+
+Files changed
+- .github/workflows/dockerhub-image.yml: Rename and generalize the Docker Hub release workflow.
+- AGENTS.md: Generalize public-repository safety rules to prohibit private or downstream deployment instructions and product names.
+- README.md: Replace the private fork link with links to docs/dockerhub-deployment.md and docs/named-template-variables.md.
+- docs/README.md: Link docs/named-template-variables.md under Project references.
+- docs/named-template-variables.md: Relocate the generic named-template specification out of the removed subdirectory.
+- Removed private downstream deployment and handoff documentation directory.
+- prd/LLM-HANDOFF-PRD.md: Remove private handoff notes.
+- log/20261209T122803Z_templates_add_named_variables_and_release_workflow.log: Rename and remove private downstream references.
+- log/20261209T142600Z_docs_add_docker_hub_guide_and_public_repo_rules.log: Remove private downstream references.
+- log/20261209T151730Z_docs_remove_private_deployment_docs_and_mentions.log: Record this cleanup change.
