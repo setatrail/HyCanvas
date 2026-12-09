@@ -1,0 +1,9 @@
+Commit subject: Docs: record change requests in commit logs
+Timestamp (UTC): 20261209T115335Z
+
+Summary
+Document the per-request commit workflow and record this change in its own log.
+
+Files changed
+- AGENTS.md: Add the contributor guide to version control and document when to commit, how to name a change log, and what to record in it.
+- log/20261209T115335Z_docs_record_change_requests_in_commit_logs.log: Record this change request and the files included in its commit.
